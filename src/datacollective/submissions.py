@@ -13,6 +13,7 @@ from datacollective.models import (
     SUBMIT_FIELDS,
     UPDATE_FIELDS,
     DatasetSubmission,
+    SubmissionList,
     _ensure_submission_model,
     _payload_for_fields,
 )
@@ -24,6 +25,59 @@ from datacollective.upload_utils import (
 )
 
 logger = get_logger(__name__)
+
+# The platform caps `GET /submissions` at 100 per page and defaults to 50.
+MAX_SUBMISSIONS_PAGE_SIZE = 100
+
+
+def list_submissions(
+    *,
+    page_number: int | None = None,
+    results_per_page: int | None = None,
+) -> SubmissionList:
+    """
+    List the dataset submissions of your organization, most recently updated first.
+
+    Requires an API key (`MDC_API_KEY`) of a user with a verified email address;
+    the organization is the one that user belongs to. Deleted and retracted
+    submissions are left out. Results are paginated: use `page_number` together
+    with the returned `total` to walk through all of them.
+
+    Args:
+        page_number: 1-based page number. Defaults to the first page.
+        results_per_page: Results per page, between 1 and 100. The platform defaults to 50.
+
+    Returns:
+        A SubmissionList with the `items` on the requested page and the `total`
+        number of submissions across all pages.
+
+    Raises:
+        ValueError: If an argument is out of range.
+        AuthenticationError: If the API key is missing or invalid (401).
+        RuntimeError: If rate limit is exceeded (429).
+        requests.HTTPError: For other non-2xx responses.
+        pydantic.ValidationError: If the API response does not match the expected shape.
+    """
+    if page_number is not None and page_number < 1:
+        raise ValueError(
+            f"`page_number` must be a positive (1-based) integer, got {page_number}"
+        )
+    if results_per_page is not None and not (
+        1 <= results_per_page <= MAX_SUBMISSIONS_PAGE_SIZE
+    ):
+        raise ValueError(
+            f"`results_per_page` must be between 1 and {MAX_SUBMISSIONS_PAGE_SIZE}, got {results_per_page}"
+        )
+
+    params = {
+        key: value
+        for key, value in {"page": page_number, "limit": results_per_page}.items()
+        if value is not None
+    }
+
+    url = f"{_get_api_url()}/submissions"
+    resp = _send_api_request("GET", url, params=params)
+    return SubmissionList.model_validate(resp.json())
 
 
 def create_submission_draft(submission: DatasetSubmission) -> dict[str, Any]:

@@ -24,6 +24,8 @@ from datacollective.models import (
     DatasetList,
     DatasetSubmission,
     License,
+    SubmissionList,
+    SubmissionSummary,
     Task,
     Visibility,
 )
@@ -31,6 +33,7 @@ from datacollective.submissions import (
     create_submission_draft,
     create_submission_with_upload,
     delete_submission,
+    list_submissions,
     submit_submission,
     update_submission,
 )
@@ -49,6 +52,8 @@ __all__ = [
     "License",
     "RateLimitError",
     "ResourceRemovedError",
+    "SubmissionList",
+    "SubmissionSummary",
     "Task",
     "Visibility",
     "__version__",
@@ -60,6 +65,7 @@ __all__ = [
     "get_dataset_details",
     "list_dataset_filters",
     "list_datasets",
+    "list_submissions",
     "load_dataset",
     "save_dataset_to_disk",
     "submit_submission",
