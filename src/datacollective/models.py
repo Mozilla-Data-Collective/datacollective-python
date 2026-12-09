@@ -478,6 +478,69 @@ class DatasetList(BaseModel):
         return self.items[index]
 
 
+class SubmissionSummary(BaseModel):
+    """
+    One of your organization's dataset submissions, as listed by `list_submissions`.
+
+    Carries only what identifies a submission and fetches the full submission with
+    its metadata.
+    """
+
+    model_config = ConfigDict(extra="allow")
+
+    id: str = Field(..., description="Unique identifier of the submission.")
+    createdBy: str | None = Field(
+        None, description="User ID of the member who created the submission."
+    )
+    name: str | None = Field(None, description="Name of the dataset submission.")
+    status: str | None = Field(
+        None,
+        description="Review status, e.g. `draft`, `submitted`, `in_review`, `edits_requested`, `approved` or `rejected`.",
+    )
+    approvedDatasetId: str | None = Field(
+        None,
+        description="ID of the published dataset, once the submission has been approved.",
+    )
+    submittedAt: str | None = Field(
+        None,
+        description="When the submission was last submitted for review (ISO 8601), or None if never.",
+    )
+    createdAt: str | None = Field(
+        None, description="When the submission was created (ISO 8601)."
+    )
+    updatedAt: str | None = Field(
+        None, description="When the submission was last updated (ISO 8601)."
+    )
+
+
+class SubmissionList(BaseModel):
+    """
+    One page of your organization's dataset submissions, most recently updated
+    first, as returned by `list_submissions`.
+
+    Supports `len()`, iteration and indexing over `items` for convenience.
+    """
+
+    model_config = ConfigDict(extra="allow")
+
+    items: list[SubmissionSummary] = Field(
+        default_factory=list, description="Submissions on this page."
+    )
+    total: int = Field(
+        ...,
+        description="Number of submissions across the whole result set, not just this page.",
+    )
+
+    def __len__(self) -> int:
+        return len(self.items)
+
+    def __iter__(self) -> Iterator[SubmissionSummary]:  # type: ignore[override]
+        return iter(self.items)
+
+    def __getitem__(self, index: int) -> SubmissionSummary:
+        return self.items[index]
+
+
 class DatasetFilters(BaseModel):
     """
     The values `list_datasets` can currently be narrowed by, as returned by

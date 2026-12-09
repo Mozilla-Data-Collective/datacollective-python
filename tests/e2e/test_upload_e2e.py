@@ -9,6 +9,7 @@ from datacollective.submissions import (
     create_submission_draft,
     create_submission_with_upload,
     delete_submission,
+    list_submissions,
 )
 from datacollective.upload import upload_dataset_file, upload_sample_file
 from tests.e2e.conftest import sample_dataset_submission, skip_if_rate_limited
@@ -183,3 +184,30 @@ def test_delete_submission_removes_draft(live_api_env: None) -> None:
 
     with pytest.raises(ResourceRemovedError):
         delete_submission(submission_id)
+
+
+def test_list_submissions_shows_draft_until_deleted(live_api_env: None) -> None:
+    name = f"python-sdk-e2e-list-{datetime.now().strftime('%H:%M - %d/%m/%Y')}"
+
+    try:
+        draft = create_submission_draft(sample_dataset_submission(name=name))
+        submission_id = draft["submission"]["id"]
+        try:
+            # Most recently updated first, so the new draft is on the first page
+            # even if other runs are creating submissions in the same organization.
+            listed = list_submissions(results_per_page=100)
+        finally:
+            delete_submission(submission_id)
+        after_deletion = list_submissions(results_per_page=100)
+    except Exception as exc:  # noqa: BLE001
+        skip_if_rate_limited(exc)
+
+    listed_by_id = {s.id: s for s in listed}
+    assert submission_id in listed_by_id
+    created = listed_by_id[submission_id]
+    assert created.name == name
+    assert created.status == "draft"
+    assert created.approvedDatasetId is None
+
+    # A deleted submission is hidden from the listing.
+    assert submission_id not in {s.id for s in after_deletion}
