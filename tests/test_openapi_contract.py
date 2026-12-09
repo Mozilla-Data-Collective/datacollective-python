@@ -36,6 +36,8 @@ from datacollective.models import (
     ComplianceAttributes,
     DatasetDetails,
     DatasetSubmission,
+    SubmissionList,
+    SubmissionSummary,
     Task,
     UploadPart,
     Visibility,
@@ -53,9 +55,12 @@ SCHEMA_REF_PREFIX = "#/components/schemas/"
 # (method, path) pairs the SDK calls. Keep in sync with the URLs built in
 # datasets.py, download.py, submissions.py and upload_utils.py.
 SDK_OPERATIONS = {
+    ("get", "/datasets"),
+    ("get", "/datasets/filters"),
     ("get", "/datasets/{datasetId}"),
     ("post", "/datasets/{datasetId}/download"),
     ("post", "/datasets/{datasetId}/sample-download"),
+    ("get", "/submissions"),
     ("post", "/submissions"),
     ("get", "/submissions/{submissionId}"),
     ("patch", "/submissions/{submissionId}"),
@@ -336,6 +341,22 @@ def test_dataset_details_fields_exist_in_spec(
     assert not missing, sorted(missing)
     # `id` is required on the SDK model and `filename` raises when absent.
     assert {"id", "filename"} <= _required(dataset_schema)
+
+
+def test_submission_list_fields_exist_in_spec(schemas: dict[str, Any]) -> None:
+    schema = _resolve(schemas["SubmissionList"], schemas)
+    declared = set(SubmissionList.model_fields)
+    assert declared == _properties(schema, schemas), sorted(
+        declared ^ _properties(schema, schemas)
+    )
+    # `total` is required on the SDK model.
+    assert "total" in _required(schema)
+
+    item = _resolve(schema["properties"]["items"]["items"], schemas)
+    missing = set(SubmissionSummary.model_fields) - _properties(item, schemas)
+    assert not missing, sorted(missing)
+    # `id` is required on the SDK model.
+    assert "id" in _required(item)
 
 
 """

@@ -197,3 +197,110 @@ def test_delete_submission_sends_delete_request(monkeypatch) -> None:
         "method": "DELETE",
         "url": "https://api.example.test/submissions/submission-id",
     }
+
+
+def _stub_list_request(monkeypatch, payload: dict[str, object]) -> dict[str, object]:
+    captured: dict[str, object] = {}
+
+    class FakeResponse:
+        def json(self) -> dict[str, object]:
+            return payload
+
+    def fake_send_api_request(
+        method: str, url: str, params: dict[str, object] | None = None
+    ) -> FakeResponse:
+        captured.update({"method": method, "url": url, "params": params})
+        return FakeResponse()
+
+    monkeypatch.setattr(
+        submissions_module, "_get_api_url", lambda: "https://api.example.test"
+    )
+    monkeypatch.setattr(submissions_module, "_send_api_request", fake_send_api_request)
+    return captured
+
+
+def test_list_submissions_parses_page(monkeypatch) -> None:
+    captured = _stub_list_request(
+        monkeypatch,
+        {
+            "items": [
+                {
+                    "id": "submission-1",
+                    "createdBy": "user-1",
+                    "name": "CV 22 Greek",
+                    "status": "approved",
+                    "approvedDatasetId": "dataset-1",
+                    "submittedAt": "2026-11-01T10:00:00.000Z",
+                    "createdAt": "2026-10-01T10:00:00.000Z",
+                    "updatedAt": "2026-11-02T10:00:00.000Z",
+                },
+                {
+                    "id": "submission-2",
+                    "createdBy": "user-1",
+                    "name": "Draft",
+                    "status": "draft",
+                    "approvedDatasetId": None,
+                    "submittedAt": None,
+                    "createdAt": "2026-10-01T10:00:00.000Z",
+                    "updatedAt": "2026-10-01T10:00:00.000Z",
+                },
+            ],
+            "total": 7,
+        },
+    )
+
+    page = submissions_module.list_submissions()
+
+    # No arguments: the platform's defaults apply, so no query string is sent.
+    assert captured == {
+        "method": "GET",
+        "url": "https://api.example.test/submissions",
+        "params": {},
+    }
+    assert page.total == 7
+    assert len(page) == 2
+    assert [s.id for s in page] == ["submission-1", "submission-2"]
+    assert page[0].approvedDatasetId == "dataset-1"
+    assert page[1].submittedAt is None
+
+
+def test_list_submissions_sends_paging(monkeypatch) -> None:
+    captured = _stub_list_request(monkeypatch, {"items": [], "total": 0})
+
+    page = submissions_module.list_submissions(page_number=3, results_per_page=100)
+
+    assert captured["params"] == {"page": 3, "limit": 100}
+    assert len(page) == 0
+
+
+def test_list_submissions_tolerates_new_fields_and_statuses(monkeypatch) -> None:
+    _stub_list_request(
+        monkeypatch,
+        {
+            "items": [{"id": "submission-1", "status": "archived", "extra": 1}],
+            "total": 1,
+        },
+    )
+
+    submission = submissions_module.list_submissions()[0]
+
+    assert submission.status == "archived"
+    assert submission.model_extra == {"extra": 1}
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"page_number": 0},
+        {"results_per_page": 0},
+        {"results_per_page": 101},
+    ],
+)
+def test_list_submissions_rejects_out_of_range_paging(monkeypatch, kwargs) -> None:
+    def fail(*args, **kwargs):
+        raise AssertionError("no request should be sent")
+
+    monkeypatch.setattr(submissions_module, "_send_api_request", fail)
+
+    with pytest.raises(ValueError):
+        submissions_module.list_submissions(**kwargs)
