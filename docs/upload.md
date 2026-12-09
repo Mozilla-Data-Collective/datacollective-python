@@ -445,6 +445,32 @@ submission = response["submission"]
 print(f"Submission status: {submission['status']}")
 ```
 
+## Listing Your Organization's Submissions
+
+`list_submissions` returns your organization's submissions, most recently updated first, with their ID, name, status and, once approved, the ID of the published dataset. Deleted and retracted submissions are left out. Use it to find a submission ID without opening the platform.
+
+```python
+from datacollective import list_submissions
+
+page = list_submissions(results_per_page=20)
+print(f"{page.total} submissions")
+for submission in page:
+    print(submission.id, submission.status, submission.name)
+```
+
+Results are paginated (50 per page by default, at most 100). Walk through all of them with `page_number`:
+
+```python
+page_number = 1
+while True:
+    page = list_submissions(page_number=page_number, results_per_page=100)
+    for submission in page:
+        ...
+    if page_number * 100 >= page.total:
+        break
+    page_number += 1
+```
+
 ## Deleting a Submission
 
 A submission that has not been published can be deleted, together with every file uploaded for it. Use this to discard a draft or a submission still under review. The deletion cannot be undone.
@@ -639,4 +665,5 @@ For detailed API documentation, see the [API Reference](api.md) section.
 - [`upload_dataset_file`](api.md) - Upload a file to a submission
 - [`upload_sample_file`](api.md) - Upload an optional sample file to a submission
 - [`submit_submission`](api.md) - Submit a draft for review
+- [`list_submissions`](api.md) - List your organization's submissions
 - [`delete_submission`](api.md) - Delete an unpublished submission

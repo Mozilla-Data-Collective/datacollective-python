@@ -212,6 +212,9 @@ Parts of the dataset are uploaded concurrently and uploads are resumable. Tune t
 > To also attach an optional sample of your dataset, pass `sample_file_path="/path/to/dataset-sample.tar.gz"` to `create_submission_with_upload`, or upload it separately with `upload_sample_file(file_path=..., submission_id=...)`.
 
 > [!TIP]
+> `list_submissions()` lists your organization's submissions, most recently updated first, with their ID, name and status.
+
+> [!TIP]
 > A submission that has not been published yet can be discarded, together with its uploaded files, with `delete_submission(submission_id)`. This cannot be undone.
 
 > [!TIP]
